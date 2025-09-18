@@ -1,0 +1,54 @@
+// server/prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String    @id @default(uuid()) @db.Uuid
+  username  String    @unique
+  email     String    @unique
+  password  String
+  createdAt DateTime  @default(now())
+  messages  Message[]
+  
+  // لإكمال العلاقة للرسائل الخاصة
+  sentMessages     Message[] @relation("DirectMessagesSent")
+  receivedMessages Message[] @relation("DirectMessagesReceived")
+    passwordResetTokens PasswordResetToken[]
+}
+
+// Model for password reset tokens
+model PasswordResetToken {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String   @db.Uuid
+
+  @@index([userId])
+}
+
+model Message {
+  id          Int       @id @default(autoincrement())
+  text        String
+  createdAt   DateTime  @default(now())
+  
+  // علاقة مرسل الرسالة
+  author      User      @relation("DirectMessagesSent", fields: [authorId], references: [id])
+  authorId    String    @db.Uuid
+
+  // رسائل الغرف مقابل الرسائل الخاصة
+  roomName    String?   // يكون له قيمة فقط في رسائل الغرف
+  recipient   User?     @relation("DirectMessagesReceived", fields: [recipientId], references: [id])
+  recipientId String?   @db.Uuid // يكون له قيمة فقط في الرسائل الخاصة
+
+  @@index([authorId])
+  @@index([recipientId])
+  User User[]
+}
